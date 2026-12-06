@@ -33,7 +33,9 @@ cp .env.example .env    # on Windows: copy .env.example .env
 npm start
 ```
 
-Open http://localhost:3000
+Open http://127.0.0.1:3000
+
+**Tests:** `npm test`
 
 ## Features
 
@@ -41,6 +43,14 @@ Open http://localhost:3000
 - **Headless fetching** — if a job page is JavaScript-rendered or blocks simple requests, the server retries with a real (headless) Chromium browser automatically
 - **Tailored resume generation** — button on each job card rewrites your resume for that posting (truthfully — no invented experience) with a summary of changes and a .txt download
 - **Find more jobs** — searches Adzuna for other postings matching your resume. Requires free API keys: sign up at https://developer.adzuna.com, then set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` in `.env`
+
+## Security
+
+- **Runs on this computer only.** The server listens on `127.0.0.1`, so other devices on your Wi-Fi can't use it or spend your OpenAI credit. To open it to a network, set `HOST=0.0.0.0` **and** `ACCESS_PASSWORD` in `.env` (the browser will ask for the password; any username works). The server refuses to start on a network address without a password.
+- **Job links can only point at public websites.** `file://`, `localhost`, private network addresses (10.x, 192.168.x, ...), cloud metadata (169.254.169.254) and non-standard ports are refused - including after redirects, and for every request the headless browser makes. This stops a "job link" from making the server read its own `.env` or other local services.
+- **AI output is treated as untrusted.** Job pages can hide instructions for the AI (prompt injection). Job text is fenced off and marked as data in the prompt, every AI answer is forced into the expected shape (scores are whole numbers 0-100), and the page escapes everything it displays.
+- **Rate limited.** AI and search routes allow 30 requests per IP per 15 minutes (`RATE_LIMIT_PER_15_MIN`).
+- **Keys stay on the server.** `OPENAI_API_KEY` and the Adzuna keys are only read by `server.js` and are never sent to the browser. Never commit `.env`.
 
 ## Notes & limitations
 

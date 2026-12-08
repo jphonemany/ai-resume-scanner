@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "test": "node --test",
     "setup-browser": "playwright install chromium"
   },
   "engines": {

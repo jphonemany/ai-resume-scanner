@@ -140,7 +140,7 @@ fi.addEventListener('change', () => { if (fi.files[0]) setFile(fi.files[0]); });
 function setFile(f) {
   resumeFile = f;
   dz.classList.add('hasfile');
-  $('dropText').innerHTML = '&#10003; ' + f.name + ' <small>(click to change)</small>';
+  $('dropText').innerHTML = '&#10003; ' + esc(f.name) + ' <small>(click to change)</small>';
 }
 
 // --- job rows ---
@@ -214,7 +214,11 @@ function showError(msg) {
   e.scrollIntoView({ behavior: 'smooth' });
 }
 
-function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+// Scores and ids come from the AI, which a job page can try to manipulate - force them to plain numbers.
+function num(v) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0; }
+function safeId(v) { const n = Number(v); return Number.isInteger(n) && n >= 0 ? n : -1; }
+function safeHref(url) { return /^https?:\/\//i.test(String(url || '')) ? esc(url) : '#'; }
 function pillClass(s) { return s >= 75 ? 'score-high' : s >= 50 ? 'score-mid' : 'score-low'; }
 function barColor(s) { return s >= 75 ? 'var(--green)' : s >= 50 ? 'var(--yellow)' : 'var(--red)'; }
 function jobLink(url) {
@@ -229,9 +233,9 @@ let currentScanId = null;
 function renderResults({ analysis, failed, scanId }) {
   currentScanId = scanId;
   const r = $('results');
-  const jobs = (analysis.jobs || []).slice().sort((a, b) => b.overall_score - a.overall_score);
-  const best = analysis.best_fit || {};
-  const bestJob = (analysis.jobs || []).find(j => j.id === best.id) || jobs[0];
+  const jobs = (analysis.jobs || []).slice().sort((a, b) => num(b.overall_score) - num(a.overall_score));
+  const best = analysis.best_fit || null;
+  const bestJob = (analysis.jobs || []).find(j => best && j.id === best.id) || jobs[0];
 
   let html = '';
   if (failed && failed.length) {
@@ -244,8 +248,8 @@ function renderResults({ analysis, failed, scanId }) {
       <div class="tag">&#127942; BEST FIT</div>
       <h3>${esc(bestJob.title)}</h3>
       ${bestJob.url ? jobLink(bestJob.url) + '<br>' : ''}
-      <span class="score-pill ${pillClass(bestJob.overall_score)}" style="margin-top:8px">${bestJob.overall_score}/100 overall</span>
-      <p style="margin-top:10px;color:var(--muted);font-size:.9rem">${esc(best.reason || '')}</p>
+      <span class="score-pill ${pillClass(num(bestJob.overall_score))}" style="margin-top:8px">${num(bestJob.overall_score)}/100 overall</span>
+      <p style="margin-top:10px;color:var(--muted);font-size:.9rem">${esc((best && best.reason) || '')}</p>
     </div>`;
   }
 
@@ -256,16 +260,16 @@ function renderResults({ analysis, failed, scanId }) {
           <h3>${esc(j.title)}</h3>
           ${j.url ? jobLink(j.url) : ''}
         </div>
-        <span class="score-pill ${pillClass(j.overall_score)}">${j.overall_score}/100</span>
+        <span class="score-pill ${pillClass(num(j.overall_score))}">${num(j.overall_score)}/100</span>
       </div>
       <div class="scores">
         <div class="bar-wrap">
-          <div class="bar-label"><span>Resume match</span><span>${j.resume_match_score}</span></div>
-          <div class="bar"><div style="width:${j.resume_match_score}%;background:${barColor(j.resume_match_score)}"></div></div>
+          <div class="bar-label"><span>Resume match</span><span>${num(j.resume_match_score)}</span></div>
+          <div class="bar"><div style="width:${num(j.resume_match_score)}%;background:${barColor(num(j.resume_match_score))}"></div></div>
         </div>
         <div class="bar-wrap">
-          <div class="bar-label"><span>Preference match</span><span>${j.preference_match_score}</span></div>
-          <div class="bar"><div style="width:${j.preference_match_score}%;background:${barColor(j.preference_match_score)}"></div></div>
+          <div class="bar-label"><span>Preference match</span><span>${num(j.preference_match_score)}</span></div>
+          <div class="bar"><div style="width:${num(j.preference_match_score)}%;background:${barColor(num(j.preference_match_score))}"></div></div>
         </div>
       </div>
       <div class="lists">
@@ -273,8 +277,8 @@ function renderResults({ analysis, failed, scanId }) {
         <div><h4 class="h-red">Gaps</h4>${list(j.gaps)}</div>
         <div><h4 class="h-blue">Resume edits for this job</h4>${list(j.resume_recommendations)}</div>
       </div>
-      <button class="btn-secondary tailor-btn" data-jobid="${j.id}" style="margin-top:14px">&#9998; Generate tailored resume</button>
-      <div class="tailor-out" id="tailor-${j.id}"></div>
+      <button class="btn-secondary tailor-btn" data-jobid="${safeId(j.id)}" style="margin-top:14px">&#9998; Generate tailored resume</button>
+      <div class="tailor-out" id="tailor-${safeId(j.id)}"></div>
     </div>`).join('');
 
   if (analysis.general_resume_feedback?.length) {
@@ -350,7 +354,7 @@ async function findMoreJobs(btn) {
       out.innerHTML = `<p style="color:var(--muted);font-size:.82rem;margin:12px 0 8px">Searched for: \u201C${esc(data.query)}\u201D</p>` +
         data.results.map(j => `
         <div style="border-top:1px solid var(--border);padding:12px 0">
-          <a href="${esc(j.url)}" target="_blank" rel="noopener" style="font-weight:600">${esc(j.title)}</a>
+          <a href="${safeHref(j.url)}" target="_blank" rel="noopener noreferrer" style="font-weight:600">${esc(j.title)}</a>
           <div style="color:var(--muted);font-size:.83rem;margin:3px 0">${esc(j.company)}${j.location ? ' \u00B7 ' + esc(j.location) : ''}${j.salary ? ' \u00B7 ' + esc(j.salary) : ''}</div>
           <div style="color:var(--muted);font-size:.82rem">${esc(j.snippet)}\u2026</div>
         </div>`).join('') +

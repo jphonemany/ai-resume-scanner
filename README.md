@@ -50,6 +50,7 @@ Open http://127.0.0.1:3000
 - **Job links can only point at public websites.** `file://`, `localhost`, private network addresses (10.x, 192.168.x, ...), cloud metadata (169.254.169.254) and non-standard ports are refused - including after redirects, and for every request the headless browser makes. This stops a "job link" from making the server read its own `.env` or other local services.
 - **AI output is treated as untrusted.** Job pages can hide instructions for the AI (prompt injection). Job text is fenced off and marked as data in the prompt, every AI answer is forced into the expected shape (scores are whole numbers 0-100), and the page escapes everything it displays.
 - **Rate limited.** AI and search routes allow 30 requests per IP per 15 minutes (`RATE_LIMIT_PER_15_MIN`).
+- **Dependencies are audited.** CI runs `npm audit` on every push. As of December 2026, eight high advisories remain in cheerio's HTML parser (domutils, parse5, css-what), and cheerio has no fixed release yet. They are slowdown/crash bugs triggered by deeply nested HTML. Downloads are capped at 3 MB and the server only listens on this computer, which limits the risk. Update cheerio when a fixed version ships.
 - **Keys stay on the server.** `OPENAI_API_KEY` and the Adzuna keys are only read by `server.js` and are never sent to the browser. Never commit `.env`.
 
 ## Notes & limitations
